@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDMX Food Bingo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        .stamped-bg { background-color: #fca5a5; }
+        .stamp-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-12deg);
+            border: 3px solid #dc2626;
+            color: #dc2626;
+            font-weight: 800;
+            padding: 2px 8px;
+            font-size: 0.9rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            pointer-events: none;
+            opacity: 0.85;
+            background: rgba(255, 255, 255, 0.7);
+        }
+    </style>
+</head>
+<body class="bg-amber-50 min-h-screen p-4 font-sans text-stone-800">
+
+<div id="app" class="max-w-md mx-auto">
+    <!-- Landing Page View -->
+    <div x-data="bingoApp()" class="space-y-6">
+        <template x-if="!gameState.playerName">
+            <div class="bg-white p-6 rounded-2xl shadow-lg border border-amber-200 text-center space-y-4">
+                <!-- Chihuahua Taco Card -->
+                <div class="relative overflow-hidden rounded-xl h-48 bg-amber-100 flex items-center justify-center border border-amber-200">
+                    <img src="chihuahua-taco.jpg" alt="Chihuahua eating a taco" class="w-full h-full object-cover">
+                    <!-- Fallback if image file isn't loaded -->
+                    <span class="absolute inset-0 flex items-center justify-center text-5xl opacity-0 hover:opacity-100 transition-opacity bg-black/40 text-white font-bold" x-show="false">
+                        🌮🐶
+                    </span>
+                </div>
+                <h1 class="text-2xl font-bold text-stone-900">CDMX Food Bingo</h1>
+                <p class="text-stone-600">Enter your name to claim your board and start marking off street eats!</p>
+                <input type="text" x-model="inputName" placeholder="Your Name" class="w-full p-3 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <button @click="claimBoard(inputName)" class="w-full bg-amber-600 text-white font-bold p-3 rounded-xl hover:bg-amber-700">Join Game</button>
+            </div>
+        </template>
+
+        <!-- Game Board View -->
+        <template x-if="gameState.playerName">
+            <div class="space-y-6">
+                <!-- Header Card -->
+                <div class="flex justify-between items-center bg-white p-4 rounded-2xl shadow">
+                    <div>
+                        <h2 class="text-lg font-bold" x-text="gameState.playerName"></h2>
+                        <span class="text-xs text-stone-500" x-text="'Board #' + (gameState.boardIndex + 1)"></span>
+                    </div>
+                    <button @click="resetPlayer()" class="text-sm text-red-500 underline">Switch Player</button>
+                </div>
+
+                <!-- Category Mini-Progress Bars -->
+                <div class="bg-white p-3 rounded-xl shadow space-y-2 text-xs">
+                    <div class="flex justify-between">
+                        <span>Tacos: <strong x-text="categoryProgress().tacos"></strong>/9</span>
+                        <span>Antojitos: <strong x-text="categoryProgress().antojitos"></strong>/6</span>
+                        <span>Tortas & Misc: <strong x-text="categoryProgress().others"></strong>/8</span>
+                    </div>
+                    <div class="w-full bg-stone-200 h-2 rounded-full overflow-hidden flex">
+                        <div class="bg-amber-500 h-full transition-all" :style="'width:' + (categoryProgress().total/23)*100 + '%'"></div>
+                    </div>
+                </div>
+
+                <!-- Bingo Grid -->
+                <div class="grid grid-cols-3 gap-2 bg-amber-100 p-3 rounded-2xl border-4 border-amber-500 shadow-lg">
+                    <template x-for="(cell, index) in gameState.board" :key="index">
+                        <button 
+                            @click="openLogModal(index)"
+                            class="relative aspect-square rounded-xl overflow-hidden shadow border transition flex flex-col items-center justify-center p-2 text-center"
+                            :class="{
+                                'bg-white border-amber-200 hover:bg-amber-50': !gameState.stamped[index],
+                                'stamped-bg border-red-300': gameState.stamped[index]
+                            }">
+                            
+                            <!-- Eaten state: Display photo + caption -->
+                            <template x-if="gameState.stamped[index] && gameState.photos[index]">
+                                <div class="w-full h-full relative">
+                                    <img :src="gameState.photos[index]" class="w-full h-full object-cover">
+                                    <div class="absolute inset-x-0 bottom-0 bg-black/60 text-white text-[10px] p-1 truncate" x-text="gameState.captions[index] || 'Tasted!'"></div>
+                                    <div class="stamp-overlay">Tasted</div>
+                                </div>
+                            </template>
+
+                            <!-- Standard Text State -->
+                            <template x-if="!(gameState.stamped[index] && gameState.photos[index])">
+                                <div class="flex flex-col items-center justify-center h-full">
+                                    <span class="text-xs font-semibold" x-text="cell"></span>
+                                    <span class="mt-1 text-[10px] text-stone-400" x-if="gameState.stamped[index]">Tasted (Tap to add photo)</span>
+                                </div>
+                            </template>
+                        </button>
+                    </template>
+                </div>
+
+                <!-- Bingo Win Banner -->
+                <div x-show="checkBingo()" class="bg-green-100 border border-green-400 text-green-700 font-bold p-3 rounded-xl text-center shadow">
+                    🎉 BINGO! You got three in a row!
+                </div>
+            </div>
+        </template>
+    </div>
+
+    <!-- Modal for Tasting Log -->
+    <div x-data="tastingModal" x-show="isOpen" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl" @click.away="isOpen = false">
+            <h3 class="text-lg font-bold" x-text="'Log: ' + gameState.board[activeindex]"></h3>
+            
+            <!-- Checkbox toggle -->
+            <label class="flex items-center space-x-3 cursor-pointer">
+                <input type="checkbox" x-model="isStamped" class="w-5 h-5 text-amber-600 rounded">
+                <span>Mark as Tasted</span>
+            </label>
+
+            <!-- Photo Upload Input -->
+            <div class="space-y-1">
+                <label class="block text-xs font-semibold text-stone-600">Attach Photo</label>
+                <input type="file" accept="image/*" @change="handlePhotoUpload" class="w-full text-xs">
+            </div>
+
+            <!-- Caption Input -->
+            <input type="text" x-model="caption" placeholder="Add a quick note..." class="w-full p-2 border border-stone-300 rounded-lg text-sm">
+
+            <!-- Buttons -->
+            <div class="flex justify-end space-x-2 pt-2">
+                <button @click="isOpen = false" class="px-4 py-2 text-stone-600 text-sm">Cancel</button>
+                <button @click="saveLog()" class="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-bold">Save Bite</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/alpinejs" defer></script>
+    <script>
+        const foodPool = [
+            'Al Pastor', 'Suadero', 'Canasta', 'Guisado', 'Carnitas', 'Barbacoa', 'Cabeza', 'Campechanos', 'Tripa',
+            'CDMX Quesadilla', 'Tlacoyo', 'Sope', 'Huarache', 'Gordita', 'Flauta',
+            'Tamale', 'Guajolota', 'Torta de Chilaquiles', 'Pambazo', 'Esquite',
+            'Pozole', 'Pancita', 'Chilaquiles'
+        ];
+
+        function bingoApp() {
+            return {
+                inputName: '',
+                gameState: JSON.parse(localStorage.getItem('cdmx_bingo_state')) || {
+                    playerName: null,
+                    boardIndex: null,
+                    board: [],
+                    stamped: {},
+                    photos: {},
+                    captions: {}
+                },
+
+                claimBoard(name) {
+                    if (!name.trim()) return;
+
+                    const shuffled = [...foodPool];
+                    for (let i = shuffled.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+                    }
+                    const board = shuffled.slice(0, 9);
+
+                    this.gameState = {
+                        playerName: name.trim(),
+                        boardIndex: Math.floor(Math.random() * 6),
+                        board: board,
+                        stamped: {},
+                        photos: {},
+                        captions: {}
+                    };
+                    this.save();
+                },
+
+                openLogModal(index) {
+                    window.dispatchEvent(new CustomEvent('open-tasting-log', { detail: index }));
+                },
+
+                checkBingo() {
+                    const lines = [
+                        [0,1,2], [3,4,5], [6,7,8],
+                        [0,3,6], [1,4,7], [2,5,8],
+                        [0,4,8], [2,4,6]
+                    ];
+                    const won = lines.some(line => line.every(i => this.gameState.stamped[i]));
+                    if (won) {
+                        try { confetti(); } catch(e) {}
+                    }
+                    return won;
+                },
+
+                categoryProgress() {
+                    const tacos = ['Al Pastor', 'Suadero', 'Canasta', 'Guisado', 'Carnitas', 'Barbacoa', 'Cabeza', 'Campechanos', 'Tripa'];
+                    const antojitos = ['CDMX Quesadilla', 'Tlacoyo', 'Sope', 'Huarache', 'Gordita', 'Flauta'];
+                    
+                    let tCount = 0, aCount = 0, oCount = 0;
+                    this.gameState.board.forEach((item, idx) => {
+                        if (!this.gameState.stamped[idx]) return;
+                        if (tacos.includes(item)) tCount++;
+                        else if (antojitos.includes(item)) aCount++;
+                        else oCount++;
+                    });
+                    return { tacos: tCount, antojitos: aCount, others: oCount, total: tCount + aCount + oCount };
+                },
+
+                resetPlayer() {
+                    this.gameState = { playerName: null, board: [], stamped: {}, photos: {}, captions: {} };
+                    localStorage.removeItem('cdmx_bingo_state');
+                },
+
+                save() {
+                    localStorage.setItem('cdmx_bingo_state', JSON.stringify(this.gameState));
+                }
+            }
+        }
+
+        // Global Modal Logic
+        const tastingModal = {
+            isOpen: false,
+            activeIndex: null,
+            isStamped: false,
+            caption: '',
+            photoData: null,
+
+            init() {
+                window.addEventListener('open-tasting-log', (e) => {
+                    this.activeIndex = e.detail;
+                    const state = JSON.parse(localStorage.getItem('cdmx_bingo_state'));
+                    this.isStamped = Boolean(state.stamped[this.activeIndex]);
+                    this.caption = state.captions[this.activeIndex] || '';
+                    this.photoData = state.photos[this.activeIndex] || null;
+                    this.isOpen = true;
+                });
+            },
+
+            handlePhotoUpload(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    // Resize/compress client-side using canvas
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const maxDim = 480;
+                        let width = img.width;
+                        let height = img.height;
+                        if (width > height) {
+                            if (width > maxDim) { height *= maxDim / width; width = maxDim; }
+                        } else {
+                            if (height > maxDim) { width *= maxDim / height; height = maxDim; }
+                        }
+                        canvas.width = width;
+                        canvas.height = height;
+                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+
+                        this.photoData = canvas.toDataURL('image/jpeg', 0.85);
+                        this.isStamped = true;
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            },
+
+            saveLog() {
+                const state = JSON.parse(localStorage.getItem('cdmx_bingo_state'));
+                state.stamped[this.activeIndex] = this.isStamped;
+                if (this.caption.trim()) state.captions[this.activeIndex] = this.caption.trim();
+                if (this.photoData) state.photos[this.activeIndex] = this.photoData;
+                
+                if (!this.isStamped && !this.caption.trim() && !this.photoData) {
+                    delete state.stamped[this.activeIndex];
+                }
+
+                localStorage.setItem('cdmx_bingo_state', JSON.stringify(state));
+                window.dispatchEvent(new Event('storage'));
+                window.location.reload();
+            }
+        };
+    </script>
+</body>
+</html>
