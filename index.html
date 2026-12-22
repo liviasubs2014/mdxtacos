@@ -95,8 +95,9 @@
                     </template>
                 </div>
 
-                <div x-show="hasBingo" x-cloak class="bg-green-100 border border-green-400 text-green-700 font-bold p-3 rounded-xl text-center shadow">
-                    🎉 BINGO! You got three in a row!
+                <div x-show="hasBingo" x-cloak class="bg-green-100 border border-green-400 text-green-700 font-bold p-3 rounded-xl text-center shadow flex items-center justify-center gap-2">
+                    <span>🎉 BINGO! You got three in a row!</span>
+                    <button type="button" @click="showBingoModal = true" class="text-xs underline font-semibold">View Piñata</button>
                 </div>
 
                 <div class="relative overflow-hidden rounded-2xl shadow-lg border-2 border-amber-300 h-28 bg-amber-100 flex items-center justify-center">
@@ -109,6 +110,51 @@
                 </div>
             </div>
         </template>
+
+        <!-- Piñata Bingo Celebration Pop-up -->
+        <div x-show="showBingoModal" x-cloak class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border-4 border-pink-400" @click.outside="showBingoModal = false">
+                <div class="mx-auto w-36 h-36 flex items-center justify-center">
+                    <svg viewBox="0 0 140 140" class="w-full h-full drop-shadow-md" aria-label="Festive piñata">
+                        <!-- String -->
+                        <line x1="70" y1="4" x2="70" y2="28" stroke="#78350f" stroke-width="3" stroke-linecap="round" />
+                        <!-- Confetti bursts -->
+                        <circle cx="24" cy="34" r="4" fill="#f59e0b" />
+                        <circle cx="116" cy="30" r="4" fill="#ec4899" />
+                        <circle cx="18" cy="86" r="3.5" fill="#06b6d4" />
+                        <circle cx="122" cy="90" r="3.5" fill="#84cc16" />
+                        <!-- Top cones -->
+                        <polygon points="70,22 58,46 82,46" fill="#ec4899" />
+                        <!-- Side cones -->
+                        <polygon points="18,72 42,60 42,84" fill="#f59e0b" />
+                        <polygon points="122,72 98,60 98,84" fill="#06b6d4" />
+                        <!-- Bottom cones -->
+                        <polygon points="48,98 40,124 58,108" fill="#84cc16" />
+                        <polygon points="70,104 62,132 78,132" fill="#ec4899" />
+                        <polygon points="92,98 82,108 100,124" fill="#f59e0b" />
+                        <!-- Body -->
+                        <circle cx="70" cy="72" r="32" fill="#f43f5e" stroke="#be123c" stroke-width="3" />
+                        <!-- Stripes -->
+                        <path d="M44 58 Q70 70 96 58" fill="none" stroke="#fde047" stroke-width="7" />
+                        <path d="M44 82 Q70 94 96 82" fill="none" stroke="#38bdf8" stroke-width="7" />
+                        <!-- Cute face -->
+                        <circle cx="59" cy="70" r="3" fill="#1c1917" />
+                        <circle cx="81" cy="70" r="3" fill="#1c1917" />
+                        <path d="M63 78 Q70 85 77 78" fill="none" stroke="#1c1917" stroke-width="2.5" stroke-linecap="round" />
+                    </svg>
+                </div>
+
+                <div class="inline-block bg-pink-100 text-pink-700 font-black text-3xl tracking-wider px-5 py-1.5 rounded-2xl border-2 border-pink-300 -rotate-2">
+                    BINGO!
+                </div>
+
+                <p class="text-sm text-stone-700 font-medium" x-text="'¡Felicidades, ' + (gameState.playerName || 'amigo') + '! You completed 3 in a ' + bingoDirection + '!'"></p>
+
+                <button type="button" @click="showBingoModal = false" class="w-full bg-amber-600 text-white font-bold py-3 rounded-xl hover:bg-amber-700 transition">
+                    Keep Eating! 🌮
+                </button>
+            </div>
+        </div>
     </div>
 
     <div x-data="tastingModal()" x-show="isOpen" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
@@ -141,7 +187,7 @@
 
 <script>
     const tacosPool = [
-        'Al Pastor', 'Suadero', 'Canasta', 'Guisado', 'Carnitas',
+        'Al Pastor', 'Suadero', 'Canasta', 'Tacos de Bistec', 'Carnitas',
         'Barbacoa', 'Campechanos', 'Tacos Árabes', 'Tacos de Lengua'
     ];
 
@@ -154,24 +200,21 @@
     ];
 
     const foodInfo = {
-        // Tacos (9)
         'Al Pastor': { short: 'Spit-roasted pork & pineapple', full: 'Spit-roasted pork marinated in chilies and pineapple, served with onion, cilantro, and lime.' },
         'Suadero': { short: 'Tender slow-cooked beef confit', full: 'Thin, slow-cooked beef confit—tender, rich, and lightly seared on the plancha.' },
         'Canasta': { short: 'Steamed soft basket tacos', full: 'Steamed "basket" tacos kept warm under cloth; soft tortillas with creamy, savory fillings.' },
-        'Guisado': { short: 'Homestyle stewed fillings', full: 'Homestyle stewed meats, potatoes, or moles spooned into warm tortillas.' },
+        'Tacos de Bistec': { short: 'Griddled steak w/ salsa', full: 'Thinly sliced beef seared on the plancha with lime, onion, and cilantro.' },
         'Carnitas': { short: 'Crispy braised pork', full: 'Michoacán-style pork braised in its own fat until crisp at the edges.' },
         'Barbacoa': { short: 'Steamed lamb with consommé', full: 'Pit- or steam-cooked lamb/goat, juicy and aromatic with consommé on the side.' },
         'Campechanos': { short: 'Suadero & chorizo mix', full: 'Mixed-meat tacos—classically suadero plus chorizo—for texture and smoke.' },
         'Tacos Árabes': { short: 'Spit-roasted pork on flatbread', full: 'Spit-roasted pork on pita-style bread with garlic sauce and chili.' },
         'Tacos de Lengua': { short: 'Tender braised beef tongue', full: 'Slow-simmered beef tongue that is surprisingly buttery and mild.' },
-        // Antojitos (6)
         'CDMX Quesadilla': { short: 'Griddled masa (cheese optional)', full: 'Griddled masa folded and filled with cheese or guisados (cheese is optional unless you ask).' },
         'Tlacoyo': { short: 'Stuffed oval masa cake', full: 'Thick, oval masa cake stuffed with beans, fava paste, or chicharrón, topped with salsa and nopales.' },
         'Sope': { short: 'Thick masa boat w/ toppings', full: 'Thick fried masa base with pinched edges holding beans, crema, cheese, and meat.' },
         'Huarache': { short: 'Long flatbread w/ salsa', full: 'Long, sandal-shaped masa flatbread griddled and piled with salsas, cheese, and toppings.' },
         'Gordita': { short: 'Stuffed plump masa pocket', full: 'Plump pocket of masa split and stuffed with savory stews or chicharrón.' },
         'Flauta': { short: 'Crispy rolled fried tortilla', full: 'Tightly rolled, crisp-fried corn tortillas stuffed with shredded chicken or potato.' },
-        // Tortas & Misc (6)
         'Torta al Pastor': { short: 'Pastor meat in bolillo', full: 'Spit-roasted pork, pineapple, and salsa tucked into a crusty bolillo.' },
         'Churros': { short: 'Crisp fried dough & sugar', full: 'Hot piping-bagged dough fried crisp and rolled in cinnamon sugar.' },
         'Elote': { short: 'Grilled corn on cob', full: 'Charred corn on the cob slathered in mayo, lime, chili, and cheese.' },
@@ -196,7 +239,9 @@
             inputName: '',
             gameState: loadState(),
             hasBingo: false,
-            celebrated: false,
+            showBingoModal: false,
+            bingoDirection: 'row',
+            celebratedLines: [],
 
             init() {
                 this.evaluateBingo(false);
@@ -225,7 +270,8 @@
                     photos: {},
                     captions: {}
                 };
-                this.celebrated = false;
+                this.celebratedLines = [];
+                this.showBingoModal = false;
                 this.save();
                 this.evaluateBingo(false);
             },
@@ -236,17 +282,32 @@
                 }));
             },
 
-            evaluateBingo(allowConfetti) {
+            evaluateBingo(allowPopup) {
                 const lines = [
-                    [0,1,2], [3,4,5], [6,7,8],
-                    [0,3,6], [1,4,7], [2,5,8],
-                    [0,4,8], [2,4,6]
+                    { key: 'r0', dir: 'row', cells: [0,1,2] },
+                    { key: 'r1', dir: 'row', cells: [3,4,5] },
+                    { key: 'r2', dir: 'row', cells: [6,7,8] },
+                    { key: 'c0', dir: 'column', cells: [0,3,6] },
+                    { key: 'c1', dir: 'column', cells: [1,4,7] },
+                    { key: 'c2', dir: 'column', cells: [2,5,8] },
+                    { key: 'd0', dir: 'diagonal', cells: [0,4,8] },
+                    { key: 'd1', dir: 'diagonal', cells: [2,4,6] }
                 ];
-                const won = lines.some(line => line.every(i => Boolean(this.gameState.stamped[i])));
-                this.hasBingo = won;
-                if (won && allowConfetti && !this.celebrated) {
-                    this.celebrated = true;
-                    try { confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } }); } catch (e) {}
+
+                const activeLines = lines.filter(line => line.cells.every(i => Boolean(this.gameState.stamped[i])));
+                this.hasBingo = activeLines.length > 0;
+
+                // Keep celebratedLines synced if a player unmarks a square
+                this.celebratedLines = this.celebratedLines.filter(k => activeLines.some(l => l.key === k));
+
+                const newlyCompleted = activeLines.find(l => !this.celebratedLines.includes(l.key));
+                if (newlyCompleted) {
+                    this.bingoDirection = newlyCompleted.dir;
+                    if (allowPopup) {
+                        this.celebratedLines = activeLines.map(l => l.key);
+                        this.showBingoModal = true;
+                        try { confetti({ particleCount: 120, spread: 75, origin: { y: 0.6 } }); } catch (e) {}
+                    }
                 }
             },
 
@@ -264,7 +325,8 @@
             resetPlayer() {
                 this.gameState = defaultState();
                 this.hasBingo = false;
-                this.celebrated = false;
+                this.showBingoModal = false;
+                this.celebratedLines = [];
                 localStorage.removeItem('cdmx_bingo_state');
             },
 
